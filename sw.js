@@ -1,5 +1,5 @@
 'use strict';
-const revision='87b0fe270a8be8fd';
+const revision='ae157a942f06504e';
 const files=[
   "index.html",
   "manifest.json",
