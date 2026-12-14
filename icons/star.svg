@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs>
+ <radialGradient id="night" cx=".5" cy=".46" r=".65"><stop stop-color="#048cc3"/><stop offset=".48" stop-color="#0c477a"/><stop offset="1" stop-color="#040c21"/></radialGradient>
+ <linearGradient id="gold" x2=".2" y2="1"><stop stop-color="#fffbe3"/><stop offset=".29" stop-color="#ffcd6a"/><stop offset=".56" stop-color="#c06b25"/><stop offset=".87" stop-color="#ffe492"/><stop offset="1" stop-color="#ffb348"/></linearGradient>
+ <linearGradient id="ice" x2=".3" y2="1"><stop stop-color="#f4ffff"/><stop offset=".5" stop-color="#5cf9ff"/><stop offset="1" stop-color="#0f78ff"/></linearGradient>
+ <path id="wing" d="M212 221 51 139 95 215 176 247 95 231 137 282 185 284 135 302 175 329 221 295Z"/>
+ <path id="tip" d="M74 159 177 212 131 203 97 192Z M115 243 184 257 140 268Z M151 305 194 291 172 317Z"/>
+</defs>
+<rect width="512" height="512" fill="url(#night)"/>
+<g fill="none" transform="translate(256 246)">
+ <circle r="194" stroke="#68edff" stroke-opacity=".36" stroke-width="2"/>
+ <circle r="182" stroke="#b8ebff" stroke-opacity=".51" stroke-width="12" stroke-dasharray="2 18.42"/>
+ <circle r="161" stroke="url(#gold)" stroke-width="8"/>
+ <path d="M0 -166 166 0 0 166 -166 0Z" stroke="#65d5ff" opacity=".45" stroke-width="3"/>
+</g>
+<g fill="url(#gold)" stroke="#492d27" stroke-width="4"><use href="#wing"/><use href="#wing" transform="translate(512 0) scale(-1 1)"/></g>
+<g fill="#fff6bc"><use href="#tip"/><use href="#tip" transform="translate(512 0) scale(-1 1)"/></g>
+<path fill="#092650" stroke="url(#gold)" stroke-width="13" d="M256 43 306 196 385 243 306 294 256 457 206 294 127 243 206 196Z"/>
+<path fill="url(#ice)" d="M256 83 288 215 345 244 290 270 256 408 221 270 166 244 224 215Z"/>
+<path fill="#107bd4" d="M256 83 256 244 288 215Z M256 244 290 270 256 408Z M166 244 221 270 256 244Z"/>
+<path fill="white" d="M256 168 268 229 318 244 268 257 256 321 243 257 194 244 243 229Z"/>
+<g fill="#fff0bf"><path d="M137 62l4 16 14 4-14 4-4 17-5-17-14-4 14-4zm240 0 4 16 14 4-14 4-4 17-5-17-14-4 14-4z"/><circle cx="85" cy="326" r="4"/><circle cx="420" cy="336" r="4"/></g>
+</svg>

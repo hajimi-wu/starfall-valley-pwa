@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#091929">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="星陨峡谷">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="星陨峡谷，离线 5V5 英雄对战。横屏开局，支持本地续玩。">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-180.png">
+<link rel="icon" type="image/png" href="icons/star-192.png">
+<title>星陨峡谷 · 荣耀对决</title>
+<link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+<canvas id="world3" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><canvas id="arena" hidden></canvas><div id="hud" hidden></div>
+<main id="menu"></main><div id="overlay" hidden></div>
+<div id="toast" hidden></div>
+<div id="rotate"><section>
+<img src="icons/star-192.png" alt="" width="88" height="88">
+<h1>星陨峡谷</h1><div class="tagline">荣耀对决</div>
+<div class="phoneGuide"><svg viewBox="0 0 64 52" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="14" width="46" height="27" rx="5"/><path d="M49 23v9M13 9C20 2 33 1 43 7m-1-6 2 7-8 1M50 45C42 51 29 51 21 46m1 6-2-7 8-1"/></g></svg><strong>横过手机，进入峡谷</strong><p>如果画面没有旋转，请关闭竖屏锁定。</p></div>
+<div class="appActions"><button type="button" class="addApp" data-install>安装到主屏幕</button>
+<p class="appState" data-offline aria-live="polite">准备离线资源…</p><p data-how></p></div>
+</section></div>
+<dialog id="appHelp"><div class="bar"><h2>安装星陨峡谷</h2><button type="button" onclick="this.closest('dialog').close()">关闭</button></div>
+<p data-how></p><p data-offline></p></dialog>
+<script src="game.js"></script>
+</body></html>
+
+
+
+
+
+
