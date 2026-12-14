@@ -17,13 +17,18 @@
 
 </head>
 <body>
+<div id="gameStage">
 <canvas id="world3" hidden style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none"></canvas><canvas id="arena" hidden></canvas><div id="hud" hidden></div>
 <main id="menu"></main><div id="overlay" hidden></div>
 <div id="toast" hidden></div>
+</div>
 <div id="rotate"><section>
 <img src="icons/star-192.png" alt="" width="88" height="88">
 <h1>星陨峡谷</h1><div class="tagline">荣耀对决</div>
-<div class="phoneGuide"><svg viewBox="0 0 64 52" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="14" width="46" height="27" rx="5"/><path d="M49 23v9M13 9C20 2 33 1 43 7m-1-6 2 7-8 1M50 45C42 51 29 51 21 46m1 6-2-7 8-1"/></g></svg><strong>横过手机，进入峡谷</strong><p>如果画面没有旋转，请关闭竖屏锁定。</p></div>
+<div class="phoneGuide"><svg viewBox="0 0 64 52" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5"><rect x="9" y="14" width="46" height="27" rx="5"/><path d="M49 23v9M13 9C20 2 33 1 43 7m-1-6 2 7-8 1M50 45C42 51 29 51 21 46m1 6-2-7 8-1"/></g></svg><strong>横过手机，进入峡谷</strong>
+<p>锁定竖屏也能玩，无需登录。</p>
+<button type="button" id="enterWide" onclick="StarScreen.enter(1)">横屏进入游戏</button>
+<button type="button" id="enterReverse" onclick="StarScreen.enter(-1)">反向横屏</button></div>
 <div class="appActions"><button type="button" class="addApp" data-install>安装到主屏幕</button>
 <p class="appState" data-offline aria-live="polite">准备离线资源…</p><p data-how></p></div>
 </section></div>

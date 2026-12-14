@@ -1,11 +1,81 @@
 'use strict';
+// The browser may leave its viewport in portrait even after accepting lock().
+// Keep one logical landscape coordinate system for rendering, hits and gestures.
+const StarScreen=(()=>{
+ const root=document.documentElement,stage=document.getElementById('gameStage');
+ const packaged=location.protocol==='file:'&&location.pathname.startsWith('/android_asset/');
+ const launched=packaged||navigator.standalone===true||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+ const pref='starfall-screen-v1';
+ let saved=0;
+ try{saved=Number(localStorage.getItem(pref))}catch{}
+ let enabled=launched||Math.abs(saved)===1,side=saved===-1?-1:1;
+ let w=0,h=0,turn=0,changed=null;
+ function layout(){
+  const x=window.innerWidth,y=window.innerHeight;
+  if(!x||!y)return;
+  const next=enabled&&y>=x?side:0;
+  const width=next?y:x,height=next?x:y;
+  if(w===width&&h===height&&turn===next)return;
+  w=width;h=height;turn=next;
+  root.style.setProperty('--gw',w/100+'px');
+  root.style.setProperty('--gh',h/100+'px');
+  root.dataset.turn=String(turn);
+  if(turn){
+   stage.style.width=w+'px';stage.style.height=h+'px';
+   stage.style.transform=turn===1?'translateX('+x+'px) rotate(90deg)':'translateY('+y+'px) rotate(-90deg)'
+  }else{
+   stage.style.width=stage.style.height=stage.style.transform=''
+  }
+  if(changed)changed()
+ }
+ function preferLandscape(){
+  if(packaged||document.hidden)return;
+  try{screen.orientation?.lock?.('landscape')?.catch(()=>{})}catch{}
+ }
+ function remember(){
+  enabled=true;
+  try{localStorage.setItem(pref,String(side))}catch{}
+  layout()
+ }
+ function enter(dir){
+  side=dir===-1?-1:1;remember();
+  // This action runs directly inside the installation page's tap handler.
+  try{
+   if(!packaged&&!document.fullscreenElement&&root.requestFullscreen){
+    Promise.resolve(root.requestFullscreen({navigationUI:'hide'})).then(preferLandscape,preferLandscape)
+   }else preferLandscape()
+  }catch{preferLandscape()}
+ }
+ function flip(){side=-side;remember()}
+ function point(x,y){
+  if(turn===1)return {x:y,y:h-x};
+  if(turn===-1)return {x:w-y,y:x};
+  return {x,y}
+ }
+ function box(node){
+  let r=node.getBoundingClientRect();
+  if(!turn)return r;
+  const a=point(r.left,r.top),b=point(r.right,r.bottom);
+  return {x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),width:r.height,height:r.width}
+ }
+ layout();
+ window.addEventListener('resize',layout);
+ window.addEventListener('pageshow',layout);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){layout();if(launched)preferLandscape()}});
+ document.addEventListener('fullscreenchange',()=>{layout();if(document.fullscreenElement)preferLandscape()});
+ if(launched)preferLandscape();
+ return {packaged,enter,flip,point,box,listen(fn){changed=fn},get width(){return w},get height(){return h},get turn(){return turn}}
+})();
+
+;
+'use strict';
 window.StarApp=(()=>{
  const local=location.protocol==='file:',ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
  const standalone=matchMedia('(display-mode: standalone)'),full=matchMedia('(display-mode: fullscreen)');
  let installed=navigator.standalone===true||standalone.matches||full.matches,promptEvent=null;
- let state=local?'本地文件版':'正在准备离线资源…',ready=false,failed=false,reg=null;
+ let state=StarScreen.packaged?'安卓离线版':local?'本地文件版':'正在准备离线资源…',ready=false,failed=false,reg=null;
  function paint(){
-  let help=local?'请从 HTTPS 安装网址打开游戏。':installed?'首次进入时请联网，等到显示「离线就绪」再断网。':
+  let help=StarScreen.packaged?'游戏资源已内置，可离线游玩。':local?'当前为本地版，可直接横屏游玩。':installed?'首次进入时请联网，等到显示「离线就绪」再断网。':
    ios?'用 Safari 打开本页，轻点「分享」→「添加到主屏幕」。如有「作为网页 App 打开」，请开启。添加后先联网打开一次。':
    '用手机系统浏览器打开，点菜单中的「安装应用」或「添加到主屏幕」。如在微信里，请先选「在浏览器中打开」。';
   if(!local&&!isSecureContext)help='当前连接只能在线游玩。请使用完整的 HTTPS 安装网址开启离线功能。';
@@ -63,7 +133,7 @@ window.StarApp=(()=>{
   }
   let d=document.getElementById('appHelp');if(d.showModal)d.showModal();else d.setAttribute('open','')
  });
- if(installed)screen.orientation?.lock?.('landscape')?.catch(()=>{});
+
  paint();registerGame();return {paint}
 })();
 
@@ -88,7 +158,7 @@ const routes=roads.map(path=>{
   let a=path[i-1],b=path[i],len=dist(a,b);
   for(let j=0;j<len;j+=82)points.push(offset(a,angle(a,b),j))
  }
- return [...points,path.at(-1)]
+ return [...points,path[path.length-1]]
 });
 function closestIndex(u,path){
  let best=Infinity,k=0;for(let i=0;i<path.length;i++){let d=dist(u,path[i]);if(d<best){k=i;best=d}}return k
@@ -214,7 +284,7 @@ class TouchInput{
   if(this.points.has(id))return;
   let h={id,type,start:p,p,center:center||p,time:performance.now()};
   if(type==='joy'){if(this.joy)return;this.joy=h;this.to=null}
-  if(type.startsWith('cast')){if(this.aim)return;this.aim=h;h.slot=+type.at(-1)}
+  if(type.startsWith('cast')){if(this.aim)return;this.aim=h;h.slot=+type.slice(-1)}
   if(['attack','farm','tower'].includes(type)){if(this.hit)return;this.hit=h}
   this.points.set(id,h);return h
  }
@@ -239,7 +309,7 @@ function centerCamera(){
  if(el('recenter'))el('recenter').hidden=true
 }
 function bindInput(){
- const pos=e=>pt(e.clientX,e.clientY), center=el=>{let b=el.getBoundingClientRect();return pt(b.x+b.width/2,b.y+b.height/2)};
+ const pos=e=>StarScreen.point(e.clientX,e.clientY), center=el=>{let b=StarScreen.box(el);return pt(b.x+b.width/2,b.y+b.height/2)};
  function update(h){
   if(!h)return;
   let {p,start,type}=h;
@@ -252,7 +322,7 @@ function bindInput(){
   }
   if(type==='map'){
    if(dist(h.start,h.p)>12)h.dragged=true;
-   let b=el('map').getBoundingClientRect();
+   let b=StarScreen.box(el('map'));
    input.look=pt(clamp((p.x-b.x)/b.width,0,1)*SIZE,clamp((p.y-b.y)/b.height,0,1)*SIZE)
   }
   if(type==='pan'&&(h.dragged||dist(start,p)>6)){
@@ -270,7 +340,7 @@ function bindInput(){
    else input.to=game.nav.land(screenWorld(p));return
   }
   if(!type&&game.watch)type='pan';
-  if(!type&&e.pointerType!=='mouse'&&p.x<innerWidth*.35&&p.y>innerHeight*.55&&cfg.float)type='joy';
+  if(!type&&e.pointerType!=='mouse'&&p.x<StarScreen.width*.35&&p.y>StarScreen.height*.55&&cfg.float)type='joy';
   if(!type)type='pan';
   if((type==='pan'||type==='map')&&[...input.points.values()].some(v=>v.type==='pan'||v.type==='map'))return;
   if(game.me.hp<=0&&!['map','pan'].includes(type))return;
@@ -306,7 +376,7 @@ function bindInput(){
  window.addEventListener('contextmenu',e=>e.preventDefault());
  window.addEventListener('blur',suspend);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend()});
- window.addEventListener('resize',resize);
+ StarScreen.listen(()=>{resetTouches();resize();layoutPads()});
  window.addEventListener('wheel',e=>{if(playing())cam.zoom=clamp(cam.zoom-e.deltaY*.0008,.7,1.45)},{passive:true});
  function key(e,down){
   if(e.target.matches('input,select,textarea')||e.ctrlKey||e.metaKey||e.altKey)return;
@@ -343,7 +413,7 @@ function aimPoint(h){
  if(dist(h.p,h.start)<7){
   let t=choose(game,u,'attack',s.range+120);return t?pt(t.x,t.y):offset(u,u.face,s.range)
  }
- return offset(u,angle(h.start,h.p),s.range*Math.min(1,dist(h.start,h.p)/(innerHeight*.16)))
+ return offset(u,angle(h.start,h.p),s.range*Math.min(1,dist(h.start,h.p)/(StarScreen.height*.16)))
 }
 function playerStep(g,u,dt){
  for(let h of input.points.values())if(h.mouse&&!h.dragged&&h.type==='pan'&&performance.now()-h.time>160)playerAttack('attack');
@@ -1282,7 +1352,7 @@ function gem(x,y,r,c){
 const cam={x:0,y:0,z:1,zoom:1};
 let gpu=false,tilt=1;
 let fog,explored,view,mini;
-function screenWorld(p){return pt(cam.x+(p.x-innerWidth*.5)/cam.z,cam.y+(p.y-innerHeight*.5)/cam.z/tilt)}
+function screenWorld(p){return pt(cam.x+(p.x-StarScreen.width*.5)/cam.z,cam.y+(p.y-StarScreen.height*.5)/cam.z/tilt)}
 function initView(){
  view=el('arena');mini=el('map');if(!ground)makeLand();gpu=WorldGPU.init();tilt=gpu?.82:1;
  fog=document.createElement('canvas');fog.width=fog.height=300;
@@ -1291,8 +1361,8 @@ function initView(){
 }
 function resize(){
  if(!game||!view)return;
- let d=Math.min(devicePixelRatio,[1,1.5,2][cfg.quality]);view.width=innerWidth*d;view.height=innerHeight*d;
- if(innerHeight>innerWidth)suspend()
+ let d=Math.min(devicePixelRatio,[1,1.5,2][cfg.quality]);view.width=StarScreen.width*d;view.height=StarScreen.height*d;
+ if(StarScreen.height>StarScreen.width)suspend()
 }
 function txt(x,y,s,c='#fff',size=23){
  ctx.font='bold '+size+'px Microsoft YaHei,sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#0a1a2c';ctx.strokeText(s,x,y);ctx.fillStyle=c;ctx.fillText(s,x,y)
@@ -1416,8 +1486,8 @@ function basicOverlay(g){
  ctx.restore()
 }
 function render(g,dt){
- let focus=input.look||g.me;cam.z=innerHeight/(gpu?870:960)*cam.zoom;
- let w=innerWidth/cam.z/2,h=innerHeight/cam.z/2/tilt;
+ let focus=input.look||g.me;cam.z=StarScreen.height/(gpu?870:960)*cam.zoom;
+ let w=StarScreen.width/cam.z/2,h=StarScreen.height/cam.z/2/tilt;
  for(let [k,v] of [['x',w],['y',h]])cam[k]+=(clamp(focus[k],v*.87,6000-v*.87)-cam[k])*(input.look?1:1-Math.exp(-dt*11));
  let homeButton=el('recenter');
  if(homeButton){
@@ -1425,7 +1495,7 @@ function render(g,dt){
   if(!homeButton.hidden)homeButton.firstElementChild.style.transform='rotate('+Math.atan2((g.me.y-cam.y)*tilt,g.me.x-cam.x)+'rad)'
  }
  let shake=cfg.shake?(g.shake||0):0;g.shake=shake*.79;
- ctx=view.getContext('2d');let z=cam.z*view.width/innerWidth;
+ ctx=view.getContext('2d');let z=cam.z*view.width/StarScreen.width;
  ctx.resetTransform();ctx.clearRect(0,0,view.width,view.height);
  ctx.setTransform(z,0,0,z*tilt,view.width*.5-cam.x*z+Math.sin(g.frame*13)*shake,view.height*.5-cam.y*z*tilt);
  ctx.imageSmoothingQuality='low';ctx.lineCap='round';ctx.lineJoin='round';if(!gpu){ctx.fillStyle='#142e3f';ctx.fillRect(cam.x-w-60,cam.y-h-60,2*w+120,2*h+120);
@@ -2621,10 +2691,10 @@ const WorldGPU=(()=>{
   }
  }
  function renderWorld(g,dt,units,inside,jitter){
-  let t=g.time,scale=cam.z*canvas.width/innerWidth;
-  let width=Math.round(innerWidth*Math.min(devicePixelRatio,[.86,1.25,1.7][cfg.quality]));
-  scale=cam.z*width/innerWidth;
-  begin(width,Math.round(innerHeight*width/innerWidth),cam.x-jitter.x,cam.y-jitter.y,scale,t);
+  let t=g.time,scale=cam.z*canvas.width/StarScreen.width;
+  let width=Math.round(StarScreen.width*Math.min(devicePixelRatio,[.86,1.25,1.7][cfg.quality]));
+  scale=cam.z*width/StarScreen.width;
+  begin(width,Math.round(StarScreen.height*width/StarScreen.width),cam.x-jitter.x,cam.y-jitter.y,scale,t);
   gl.uniform4f(un.aimRing,g.me.x,g.me.y,basicRadius(g.me),attackIndicator(g));
   draw(assets.land,pose(),null,1);
   for(let v of garden)if(inside(v,v.mesh>=3?440:126)&&(cfg.quality||v.mesh>1)){
@@ -2764,7 +2834,7 @@ function brushMaterial(i){return ctx.createPattern(textures[i],'repeat')}
 const mipCache=new WeakMap();
 function imageAt(img,x,y,w,h=w,anchor=.5){
  if(ctx.canvas!==ground){
-  let scale=cam.z*view.width/innerWidth;
+  let scale=cam.z*view.width/StarScreen.width;
   let target=Math.max(w,h)*scale;
   while(img.width>target*1.65&&img.width>60){
    let v=mipCache.get(img);
@@ -3143,6 +3213,7 @@ function lobby(){
  <div class="top bar">
  ${btn(face(cfg.last)+`<span><strong>${esc(cfg.nick)}</strong><small>Lv.${1+Math.floor(cfg.games/3)}　${tier()}　${cfg.points} 分</small></span>`,'profilePanel()','plain profile')}
  <div class="flex">
+ <button class="flipWide" onclick="StarScreen.flip()">翻转画面</button>
  ${btn(svg(cfg.volume?'sound':'mute'),'toggleSound()','plain')}
  ${btn(svg('expand'),'fullscreen()','plain')}
  ${btn(svg('gear'),'settings()','plain')}
@@ -3167,7 +3238,7 @@ function closePanel(){
 }
 function suspend(){
  if(!game||paused||game.winner>=0)return;
- checkpoint();showPanel('pause','对局暂停',`<div class="col">${btn('继续游戏','closePanel()','primary')+btn('保存并回大厅','parkMatch()')+btn('操作与画质','settings()')+btn('操作教学','tutorial()')+btn('重新开局','confirmExit(true)')+btn('返回大厅','confirmExit(false)')}</div>`,'42%')
+ checkpoint();showPanel('pause','对局暂停',`<div class="col">${btn('继续游戏','closePanel()','primary')+btn('翻转画面','StarScreen.flip()','flipWide')+btn('保存并回大厅','parkMatch()')+btn('操作与画质','settings()')+btn('操作教学','tutorial()')+btn('重新开局','confirmExit(true)')+btn('返回大厅','confirmExit(false)')}</div>`,'42%')
 }
 function confirmExit(restart){
  showPanel('confirm','放弃当前对局？','<p>本局进度将丢失，不计入战绩。</p><br>'+row(btn('继续游戏','closePanel()')+btn('确定',restart?'launch()':'lobby()','primary')),'45%')
@@ -3331,13 +3402,13 @@ function buildHud(){
  ${pad('push','tower',.5,26,10,'','推塔')}
  ${[[35,12,14],[27,29,14],[10,36,15],[53,5,12]].map(([x,y,r],i)=>pad('s'+i,'cast'+i,x,y,r,skillIcon(u.id,i,u.spell),i===3?spellNames[u.spell]:['一技能','二技能','大招'][i])).join('')}
  <button class="pad" id="back" style="--size:11;--x:67;--y:5" data-x="67" data-y="5" onclick="recall(game,game.me)">回城</button>
- <button id="activeItem" style="right:31vw;bottom:21vh" onclick="active(game,game.me)" hidden></button>
+ <button id="activeItem" style="right:calc(31 * var(--gw));bottom:calc(21 * var(--gh))" onclick="active(game,game.me)" hidden></button>
  <div id="cancel" hidden>取消</div>`}`;
  layoutPads()
 }
 function layoutPads(){
  if(!game||game.watch||!el('joy'))return;
- let j=el('joy');Object.assign(j.style,{left:'calc(var(--left) + '+cfg.joyX+'vh)',bottom:cfg.joyY+'vh',width:cfg.joySize+'vh',opacity:cfg.opacity/100});
+ let j=el('joy');Object.assign(j.style,{left:'calc(var(--left) + '+cfg.joyX+' * var(--gh))',bottom:'calc('+cfg.joyY+' * var(--gh))',width:'calc('+cfg.joySize+' * var(--gh))',opacity:cfg.opacity/100});
  for(let p of document.querySelectorAll('.pad')){
   p.style.setProperty('--b','calc(var(--u) * '+cfg.size/100+')');
   p.style.setProperty('--x',+p.dataset.x+cfg.shift);p.style.setProperty('--y',+p.dataset.y+cfg.height);p.style.opacity=cfg.opacity/100
@@ -3530,7 +3601,7 @@ async function showcase(id){
  demoHero=mannequin(id);
  let h=heroes[id];
  showPanel('showcase',h.full+'　3D 展示',`<div class="flex">
- <canvas id="modelCanvas" width="768" height="618" style="width:53%;max-height:66vh;object-fit:contain;touch-action:none;cursor:grab"></canvas>
+ <canvas id="modelCanvas" width="768" height="618" style="width:53%;max-height:calc(66 * var(--gh));object-fit:contain;touch-action:none;cursor:grab"></canvas>
  <div class="col grow"><p>左右拖动角色可旋转视角</p>
  <div id="motions" class="row">${['待机','行走','普攻',...h.skills.slice(1).map(s=>s.name)].map((s,i)=>btn(s,'demoMotion('+i+')')).join('')}</div>
  <div class="rule"></div>
@@ -3539,8 +3610,8 @@ async function showcase(id){
  </div></div>`,'84%');
  demoMotion(demoAction);
  let cv=el('modelCanvas'),yaw=[2,9,14].includes(id)?-.38:.34,start=0,prev=performance.now();
- cv.onpointerdown=e=>{start=e.clientX;cv.setPointerCapture(e.pointerId)};
- cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=(e.clientX-start)*.016;start=e.clientX}};
+ cv.onpointerdown=e=>{start=StarScreen.point(e.clientX,e.clientY).x;cv.setPointerCapture(e.pointerId)};
+ cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=(StarScreen.point(e.clientX,e.clientY).x-start)*.016;start=StarScreen.point(e.clientX,e.clientY).x}};
  function frameDemo(now){
   if(cv!==el('modelCanvas')||panel!=='showcase')return;
   let dt=Math.min(.06,Math.max(0,(now-prev)/1000));prev=now;poseTime+=dt;
@@ -3565,14 +3636,14 @@ async function fieldBook(wild=false){
  if(!WorldGPU.init()){toast('当前设备无法预览 3D 模型');return}
  let order=wild?[10,11,12,13,14,15,16,17]:[0,2,4,6,8,1,3,5,7,9];
  let tabs=row(btn('兵线单位','fieldBook(false)',wild?'':'selected')+btn('野区生物','fieldBook(true)',wild?'selected':'')+'<small>点击模型查看动作</small>');
- let content=order.map(i=>btn('<canvas id="unit'+i+'" width="360" height="294" style="height:25vh;width:100%;object-fit:contain"></canvas><b>'+creatureName(i)+'</b>','inspectCreature('+i+')','specimen')).join('');
+ let content=order.map(i=>btn('<canvas id="unit'+i+'" width="360" height="294" style="height:calc(25 * var(--gh));width:100%;object-fit:contain"></canvas><b>'+creatureName(i)+'</b>','inspectCreature('+i+')','specimen')).join('');
  showPanel('fieldbook','兵怪图鉴',tabs+'<div class="species" style="--cols:'+(wild?4:5)+'">'+content+'</div>','92%');
  for(let i of order)WorldGPU.preview(el('unit'+i),fieldActor(i),0,.016,i%2?-.42:.42)
 }
 function inspectCreature(i){
  let wild=i>=10;
  showPanel('creature',creatureName(i),`<div class="flex">
- <canvas id="unitViewer" width="740" height="560" style="width:56%;max-height:65vh;object-fit:contain;touch-action:none;cursor:grab"></canvas>
+ <canvas id="unitViewer" width="740" height="560" style="width:56%;max-height:calc(65 * var(--gh));object-fit:contain;touch-action:none;cursor:grab"></canvas>
  <div class="col grow"><p>左右拖动旋转视角</p>
  <div class="row" id="behavior">${['待机','移动','攻击'].map((v,j)=>btn(v,'setBehavior('+j+')',j?'':'selected')).join('')}</div>
  ${row(btn('上一位','inspectCreature('+(wild?10+(i-10+7)%8:(i+8)%10)+')')+btn('下一位','inspectCreature('+(wild?10+(i-10+1)%8:(i+2)%10)+')'))}
@@ -3580,8 +3651,8 @@ function inspectCreature(i){
  ${btn('返回图鉴','fieldBook('+wild+')','primary')}
  </div></div>`,'84%');
  let cv=el('unitViewer'),yaw=.41,x=0,prev=performance.now(),u=fieldActor(i),t=0;
- cv.onpointerdown=e=>{x=e.clientX;cv.setPointerCapture(e.pointerId)};
- cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=(e.clientX-x)*.017;x=e.clientX}};
+ cv.onpointerdown=e=>{x=StarScreen.point(e.clientX,e.clientY).x;cv.setPointerCapture(e.pointerId)};
+ cv.onpointermove=e=>{if(cv.hasPointerCapture(e.pointerId)){yaw+=(StarScreen.point(e.clientX,e.clientY).x-x)*.017;x=StarScreen.point(e.clientX,e.clientY).x}};
  function animate(now){
   if(cv!==el('unitViewer')||panel!=='creature')return;
   let dt=clamp((now-prev)/1000,0,.075);prev=now;t+=dt;
